@@ -59,6 +59,9 @@ UNDECODABLE_DATA_URLS = [
     CORRUPT_DATA_URL,
     "data:image/png;base64,Zm9v%21",
     "data:image/png;base64,%20%0A",
+    f"data:text/plain;base64=1,{B64}",
+    f"data:text/plain;base64url,{B64}",
+    f"data:text/plain;base64;charset=utf-8,{B64}",
 ]
 
 # Whitespace inside a payload is layout, not corruption: RFC 2045 encoders wrap
@@ -251,6 +254,31 @@ class TestDataUrlHelper:
         assert not is_data_url(HTTP_URL)
         assert not is_data_url(None)
         assert not is_data_url(b"data:image/png;base64,Zm9v")
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            f"data:text/plain;base64=1,{B64}",
+            f"data:text/plain;base64url,{B64}",
+            f"data:text/plain;base64;charset=utf-8,{B64}",
+            f"https://example.test/media;base64,{B64}",
+        ],
+    )
+    def test_only_a_bare_final_base64_flag_is_accepted(self, url):
+        with pytest.raises(ValueError, match="expected base64 payload"):
+            decode_data_url(url)
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            f"data:;base64,{B64}",
+            f"data:text/plain;charset=utf-8;base64,{B64}",
+            f"DATA:text/plain;BASE64,{B64}",
+            f"data:text/plain;base64=1;base64,{B64}",
+        ],
+    )
+    def test_valid_base64_flag_with_optional_mime_parameters(self, url):
+        assert decode_data_url(url) == PAYLOAD
 
     def test_corrupt_base64_payload_raises_instead_of_truncating(self):
         # "Zm9v!!" is declared base64 but is not - the permissive decoder used
