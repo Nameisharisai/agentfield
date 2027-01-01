@@ -76,7 +76,9 @@ def decode_data_url(url: str) -> bytes:
     reported = head[:_MAX_REPORTED_HEAD] + (
         "..." if len(head) > _MAX_REPORTED_HEAD else ""
     )
-    if not sep or ";base64" not in head.lower():
+    # RFC 2397 uses a bare, final ;base64 flag. A MIME parameter such as
+    # ;base64=1 does not declare base64 encoding.
+    if not sep or not is_data_url(url) or not head.lower().endswith(";base64"):
         raise ValueError(
             f"Unsupported data: URL (expected base64 payload): {reported!r}"
         )
